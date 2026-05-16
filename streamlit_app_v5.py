@@ -97,25 +97,29 @@ def render_wall_panel_tab():
     
     # 侧边栏参数输入
     with st.sidebar:
-        st.subheader("📐 基本参数")
-        
-        wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
+        with st.expander("📐 基本参数", expanded=True):
+                wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
         wall_height = st.number_input("墙板高度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
         wall_thickness = st.selectbox("墙板厚度 (mm)", [150, 200, 250, 300], index=1, key="w_thickness")
         concrete_grade = st.selectbox("混凝土等级", ["LC7", "LC10"], index=1, key="w_grade",
                                        help="LC7: fc=4.6MPa, LC10: fc=6.5MPa")
         
-        st.subheader("🏢 建筑参数")
-        floors = st.selectbox("层数", [1, 2, 3], index=0, key="w_floors")
+        with st.expander("🏢 建筑参数", expanded=True):
+                floors = st.selectbox("层数", [1, 2, 3], index=0, key="w_floors")
         floor_height = st.number_input("层高 (m)", min_value=2.0, max_value=6.0, value=3.0, step=0.1)
         
-        st.subheader("📊 荷载参数")
-        live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1)
+        with st.expander("📊 荷载参数", expanded=False):
+                live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1)
         wind_pressure = st.number_input("基本风压 (kN/m²)", min_value=0.0, max_value=1.0, value=0.35, step=0.05)
         seismic_intensity = st.selectbox("抗震烈度", [6, 7, 8], index=0, key="w_seismic", format_func=lambda x: f"{x}度")
         
-        st.subheader("🔧 方案选择")
-        scheme = st.selectbox("结构方案", ["pure", "rebar_mesh", "steel_tube"],                              format_func=lambda x: {"pure": "纯墙板", "rebar_mesh": "墙板+钢筋网", "steel_tube": "墙板+钢管龙骨"}[x])
+        with st.expander("🔧 方案选择", expanded=True):
+                scheme = st.selectbox("结构方案", ["pure", "rebar_mesh", "steel_tube"],
+                                      format_func=lambda x: {"pure": "纯墙板", "rebar_mesh": "墙板+钢筋网", "steel_tube": "墙板+钢管龙骨"}[x])
+                w_min_rebar = st.selectbox("最小配筋率", [0.15, 0.20, 0.25, 0.30],
+                                          index=1, key="w_min_rebar",
+                                          format_func=lambda x: f"{x:.2f}%",
+                                          help="GB 50010-2010(2015版)第8.5.1条，受压构件最小配筋率一侧0.20%，墙板取0.20%偏保守")
         
         # 钢筋/钢管参数（根据方案显示）
         mesh_diameter = 8.0
@@ -270,6 +274,21 @@ def render_wall_panel_tab():
             else:
                 st.error(f"❌ N/Nu+M/Mu = {r.PM_ratio:.3f} > 1.0")
         
+        # 配筋率验算（仅钢筋网和钢管龙骨方案）
+        if scheme in ["rebar_mesh", "steel_tube"] and r.rebar_ratio is not None:
+            st.markdown("---")
+            st.subheader("3️⃣ 配筋率验算")
+            rebar_col1, rebar_col2, rebar_col3 = st.columns(3)
+            with rebar_col1:
+                st.write(f"实际配筋率: **{r.rebar_ratio:.3f}%**")
+            with rebar_col2:
+                st.write(f"最小配筋率: **{w_min_rebar:.2f}%**")
+            with rebar_col3:
+                if r.rebar_ratio >= w_min_rebar:
+                    st.success(f"✅ 配筋率满足要求")
+                else:
+                    st.warning(f"⚠️ 配筋率不足！差 {(w_min_rebar - r.rebar_ratio):.3f}%")
+        
         st.markdown("---")
         
         # 局压验算
@@ -325,13 +344,15 @@ def render_wall_panel_tab():
         
         compare_data = []
         for s in r.scheme_compare:
-            compare_data.append({
+            row = {
                 "方案": s['name'],
                 "轴压比": f"{s['axial_ratio']:.3f}",
                 "弯矩比": f"{s['moment_ratio']:.3f}",
+                "配筋率": s.get('rebar_ratio', '-'),
                 "造价": s['cost'],
                 "适用": s['apply']
-            })
+            }
+            compare_data.append(row)
         
         st.dataframe(pd.DataFrame(compare_data), hide_index=True, use_container_width=True)
         
@@ -587,6 +608,10 @@ def render_rebar_design_tab():
         
         with st.expander("🎯 设计目标", expanded=True):
             target_sf = st.number_input("目标安全系数", min_value=1.0, max_value=5.0, value=1.5, step=0.1, key="r_sf")
+            r_min_rebar = st.selectbox("最小配筋率", [0.15, 0.20, 0.25, 0.30],
+                                       index=1, key="r_min_rebar",
+                                       format_func=lambda x: f"{x:.2f}%",
+                                       help="GB 50010-2010(2015版)第8.5.1条，受压构件最小配筋率一侧0.20%，墙板取0.20%偏保守")
         
         design_button = st.button("🔍 开始设计", type="primary", use_container_width=True, key="rebar_design_btn")
     
@@ -603,7 +628,8 @@ def render_rebar_design_tab():
                 live_load=r_live_load,
                 wind_pressure=r_wind_pressure,
                 seismic_intensity=r_seismic_intensity,
-                target_safety_factor=target_sf
+                target_safety_factor=target_sf,
+                min_rebar_ratio=r_min_rebar
             )
             schemes, forces = designer.calculate()
             st.session_state['rebar_schemes'] = schemes
@@ -632,10 +658,10 @@ def render_rebar_design_tab():
         st.markdown("---")
         
         # 筛选结果
-        valid_schemes = designer.filter_valid_schemes(schemes)
+        valid_schemes = designer.filter_valid_schemes(schemes, min_rebar_ratio=r_min_rebar)
         
         st.subheader(f"📋 方案筛选结果")
-        st.write(f"遍历组合总数: **{len(schemes)}种** | 满足安全系数: **{len(valid_schemes)}种**")
+        st.write(f"遍历组合总数: **{len(schemes)}种** | 满足安全系数且配筋率≥{r_min_rebar:.2f}%: **{len(valid_schemes)}种**")
         
         if valid_schemes:
             top_schemes = valid_schemes[:5]
@@ -655,7 +681,7 @@ def render_rebar_design_tab():
                     
                     st.markdown("---")
                     
-                    perf_col1, perf_col2, perf_col3 = st.columns(3)
+                    perf_col1, perf_col2, perf_col3, perf_col4 = st.columns(4)
                     with perf_col1:
                         st.write(f"**高厚比:** β={scheme.beta:.2f}, φ={scheme.phi:.3f}")
                         st.write(check_mark(scheme.beta_pass) + " 高厚比验算")
@@ -665,6 +691,9 @@ def render_rebar_design_tab():
                     with perf_col3:
                         st.write(f"**抗弯安全系数:** {scheme.bend_SF:.2f}")
                         st.write(check_mark(scheme.bend_pass) + " 抗弯验算")
+                    with perf_col4:
+                        st.write(f"**配筋率:** {scheme.rebar_ratio:.3f}%")
+                        st.write(f"限值: {r_min_rebar:.2f}%")
             
             # 方案对比表格
             st.markdown("### 📊 TOP5 方案对比")
@@ -677,6 +706,7 @@ def render_rebar_design_tab():
                     "β": f"{scheme.beta:.2f}",
                     "轴压SF": f"{scheme.axial_SF:.2f}",
                     "抗弯SF": f"{scheme.bend_SF:.2f}",
+                    "配筋率": f"{scheme.rebar_ratio:.3f}%",
                     "用钢量(kg/m²)": f"{scheme.steel_kg_per_m2:.2f}",
                     "经济性": designer.get_economy_rating(scheme.steel_kg_per_m2)
                 })

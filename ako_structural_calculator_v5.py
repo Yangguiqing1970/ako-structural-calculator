@@ -232,6 +232,7 @@ class WallResult:
     # 配筋信息
     rebar_info: str = ""
     tube_info: str = ""
+    rebar_ratio: float = None  # 配筋率 %
     
     # 验算结论
     beta_pass: bool = False
@@ -338,6 +339,9 @@ class RebarDesignScheme:
     bend_SF: float = 0.0
     steel_kg_per_m2: float = 0.0
     
+    rebar_ratio: float = 0.0  # 配筋率 %
+    rebar_ratio_pass: bool = False  # 配筋率是否满足最小要求
+    
     axial_pass: bool = False
     bend_pass: bool = False
     beta_pass: bool = False
@@ -424,6 +428,8 @@ class WallPanelCalculator:
             z = h0 - 20
             r.My_rebar = (As_total / 2) * fy * z / 1e6
             r.rebar_info = f"Φ{d}@{s}×{n_layers}层，As={As_total:.1f}mm²/m"
+            # 计算配筋率: ρ = As_total / (thickness × 1000)
+            r.rebar_ratio = (As_total / Ac_mm2) * 100  # 百分比
         
         r.Nu_tube = 0.0
         r.My_tube = 0.0
@@ -585,6 +591,9 @@ class WallPanelCalculator:
         Nu_mesh = Nu_concrete_pure + Nu_rebar
         M_mesh = M_concrete + My_rebar
         
+        # 计算钢筋网方案配筋率
+        rebar_ratio_mesh = (As_total / Ac_mm2) * 100  # 百分比
+        
         compare.append({
             'name': '墙板+钢筋网',
             'axial_Nd': Nd_pure,
@@ -593,6 +602,7 @@ class WallPanelCalculator:
             'moment_Mh': M_h_pure,
             'moment_Mu': M_mesh,
             'moment_ratio': M_h_pure / M_mesh if M_mesh > 0 else 999,
+            'rebar_ratio': f"{rebar_ratio_mesh:.3f}%",
             'cost': '中',
             'apply': '2层/标准跨'
         })
@@ -622,6 +632,7 @@ class WallPanelCalculator:
             'moment_Mh': M_h_pure,
             'moment_Mu': M_tube_total,
             'moment_ratio': M_h_pure / M_tube_total if M_tube_total > 0 else 999,
+            'rebar_ratio': f"{rebar_ratio_mesh:.3f}%",  # 钢管龙骨方案也配钢筋网，配筋率相同
             'cost': '高',
             'apply': '3层/大跨'
         })
@@ -788,7 +799,8 @@ class RebarDesigner:
                  live_load: float = 2.0,
                  wind_pressure: float = 0.35,
                  seismic_intensity: int = 6,
-                 target_safety_factor: float = 1.5):
+                 target_safety_factor: float = 1.5,
+                 min_rebar_ratio: float = 0.20):
         self.wall_width = wall_width
         self.wall_height = wall_height
         self.wall_thickness = wall_thickness
@@ -799,6 +811,7 @@ class RebarDesigner:
         self.wind_pressure = wind_pressure
         self.seismic_intensity = seismic_intensity
         self.target_safety_factor = target_safety_factor
+        self.min_rebar_ratio = min_rebar_ratio
     
     def calculate(self) -> Tuple[List[RebarDesignScheme], Dict]:
         """执行配筋设计"""
@@ -883,6 +896,11 @@ class RebarDesigner:
                                 steel_tube = self._calc_tube_weight(tube_od, tube_t, tube_s)
                                 total_steel = steel_rebar + steel_tube
                                 
+                                # 配筋率计算: ρ = As_total / (thickness × 1000)
+                                Ac_mm2 = self.wall_thickness * 1000
+                                rebar_ratio = (As_per_m / Ac_mm2) * 100  # 转换为百分比
+                                rebar_ratio_pass = rebar_ratio >= self.min_rebar_ratio
+                                
                                 schemes.append(RebarDesignScheme(
                                     id=scheme_id,
                                     rebar_d=rebar_d,
@@ -897,6 +915,8 @@ class RebarDesigner:
                                     axial_SF=axial_SF,
                                     bend_SF=bend_SF,
                                     steel_kg_per_m2=total_steel,
+                                    rebar_ratio=rebar_ratio,
+                                    rebar_ratio_pass=rebar_ratio_pass,
                                     axial_pass=axial_SF >= self.target_safety_factor,
                                     bend_pass=bend_SF >= self.target_safety_factor,
                                     beta_pass=beta_pass
@@ -957,6 +977,12 @@ class RebarDesigner:
         else:
             return "⭐⭐⭐⭐⭐ 高"
     
-    def filter_valid_schemes(self, schemes: List[RebarDesignScheme]) -> List[RebarDesignScheme]:
-        valid = [s for s in schemes if s.axial_pass and s.bend_pass and s.beta_pass]
+    def filter_valid_schemes(self, schemes: List[RebarDesignScheme], 
+                             min_rebar_ratio: float = None) -> List[RebarDesignScheme]:
+        """过滤满足所有要求的方案"""
+        if min_rebar_ratio is None:
+            min_rebar_ratio = self.min_rebar_ratio
+        
+        valid = [s for s in schemes 
+                 if s.axial_pass and s.bend_pass and s.beta_pass and s.rebar_ratio >= min_rebar_ratio]
         return sorted(valid, key=lambda x: x.steel_kg_per_m2)
