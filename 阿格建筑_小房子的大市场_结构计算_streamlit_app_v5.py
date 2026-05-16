@@ -97,26 +97,24 @@ def render_wall_panel_tab():
     
     # 侧边栏参数输入
     with st.sidebar:
-        st.subheader("📐 基本参数")
-        
-        wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
+        with st.expander("📐 基本参数", expanded=True):
+                wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
         wall_height = st.number_input("墙板高度 (m)", min_value=1.0, max_value=10.0, value=3.0, step=0.1)
-        wall_thickness = st.selectbox("墙板厚度 (mm)", [150, 200, 250, 300], index=1)
-        concrete_grade = st.selectbox("混凝土等级", ["LC7", "LC10"], index=1,
+        wall_thickness = st.selectbox("墙板厚度 (mm)", [150, 200, 250, 300], index=1, key="w_thickness")
+        concrete_grade = st.selectbox("混凝土等级", ["LC7", "LC10"], index=1, key="w_grade",
                                        help="LC7: fc=4.6MPa, LC10: fc=6.5MPa")
         
-        st.subheader("🏢 建筑参数")
-        floors = st.selectbox("层数", [1, 2, 3], index=0)
+        with st.expander("🏢 建筑参数", expanded=True):
+                floors = st.selectbox("层数", [1, 2, 3], index=0, key="w_floors")
         floor_height = st.number_input("层高 (m)", min_value=2.0, max_value=6.0, value=3.0, step=0.1)
         
-        st.subheader("📊 荷载参数")
-        live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1)
+        with st.expander("📊 荷载参数", expanded=False):
+                live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1)
         wind_pressure = st.number_input("基本风压 (kN/m²)", min_value=0.0, max_value=1.0, value=0.35, step=0.05)
-        seismic_intensity = st.selectbox("抗震烈度", [6, 7, 8], index=0, format_func=lambda x: f"{x}度")
+        seismic_intensity = st.selectbox("抗震烈度", [6, 7, 8], index=0, key="w_seismic", format_func=lambda x: f"{x}度")
         
-        st.subheader("🔧 方案选择")
-        scheme = st.selectbox("结构方案", ["pure", "rebar_mesh", "steel_tube"],
-                              format_func=lambda x: {"pure": "纯墙板", "rebar_mesh": "墙板+钢筋网", "steel_tube": "墙板+钢管龙骨"}[x])
+        with st.expander("🔧 方案选择", expanded=True):
+                scheme = st.selectbox("结构方案", ["pure", "rebar_mesh", "steel_tube"],                              format_func=lambda x: {"pure": "纯墙板", "rebar_mesh": "墙板+钢筋网", "steel_tube": "墙板+钢管龙骨"}[x])
         
         # 钢筋/钢管参数（根据方案显示）
         mesh_diameter = 8.0
@@ -127,22 +125,22 @@ def render_wall_panel_tab():
         tube_spacing = 1.0
         
         if scheme in ["rebar_mesh", "steel_tube"]:
-            st.subheader("📏 钢筋网片参数")
-            mesh_diameter = st.selectbox("钢筋直径 (mm)", [6, 8, 10, 12], index=1)
-            mesh_spacing = st.selectbox("钢筋间距 (mm)", [100, 150, 200, 250, 300, 350, 400], index=3)
-            mesh_layers = st.selectbox("钢筋层数", [1, 2], index=1)
+            with st.expander("📏 钢筋网片参数", expanded=True):
+                mesh_diameter = st.selectbox("钢筋直径 (mm)", [6, 8, 10, 12], index=1, key="w_md")
+                mesh_spacing = st.selectbox("钢筋间距 (mm)", [100, 150, 200, 250, 300, 350, 400], index=3, key="w_ms")
+                mesh_layers = st.selectbox("钢筋层数", [1, 2], index=1, key="w_ml")
         
         if scheme == "steel_tube":
-            st.subheader("🔩 钢管龙骨参数")
-            tube_outer_d = st.selectbox("钢管外径 (mm)", [40, 50, 60, 70, 80], index=2)
-            tube_thickness = st.selectbox("钢管壁厚 (mm)", [2, 3, 4, 5], index=1)
-            tube_spacing = st.selectslider("钢管间距 (m)", [0.5, 0.75, 1.0, 1.25, 1.5], value=1.0)
+            with st.expander("🔩 钢管龙骨参数", expanded=True):
+                tube_outer_d = st.selectbox("钢管外径 (mm)", [40, 50, 60, 70, 80], index=2, key="w_tod")
+                tube_thickness = st.selectbox("钢管壁厚 (mm)", [2, 3, 4, 5], index=1, key="w_tt")
+                tube_spacing = st.select_slider("钢管间距 (m)", [0.5, 0.75, 1.0, 1.25, 1.5], value=1.0, key="w_ts")
         
-        st.subheader("📦 连接盒参数")
-        box_width = st.number_input("连接盒宽度 (mm)", min_value=50, max_value=300, value=150, step=10)
-        box_length = st.number_input("连接盒长度 (mm)", min_value=50, max_value=500, value=250, step=10)
+        with st.expander("📦 连接盒参数", expanded=False):
+            box_width = st.number_input("连接盒宽度 (mm)", min_value=50, max_value=300, value=150, step=10)
+            box_length = st.number_input("连接盒长度 (mm)", min_value=50, max_value=500, value=250, step=10)
         
-        calc_button = st.button("🧮 开始验算", type="primary", use_container_width=True)
+        calc_button = st.button("🧮 开始验算", type="primary", use_container_width=True, key="wall_calc_btn")
     
     # 主区域显示结果
     if calc_button or 'wall_result' in st.session_state:
@@ -365,47 +363,46 @@ def render_column_tab():
     
     # 侧边栏参数输入
     with st.sidebar:
-        st.subheader("📐 基本参数")
+        with st.expander("📐 基本参数", expanded=True):
+            steel_grade = st.selectbox("钢材等级", ["Q235", "Q355", "Q390", "Q420"],
+                                       help="Q235: fy=235MPa, Q355: fy=355MPa")
+            
+            section_type = st.selectbox("截面类型", 
+                                       ["h_rolled", "h_welded_flame", "h_welded_rolled", "box"],
+                                       format_func=lambda x: {
+                                           "h_rolled": "H型钢(热轧)",
+                                           "h_welded_flame": "H型钢(焰切)",
+                                           "h_welded_rolled": "H型钢(轧制边)",
+                                           "box": "箱形截面"
+                                       }[x])
         
-        steel_grade = st.selectbox("钢材等级", ["Q235", "Q355", "Q390", "Q420"],
-                                   help="Q235: fy=235MPa, Q355: fy=355MPa")
+        with st.expander("📏 截面尺寸 (mm)", expanded=True):
+            col_h, col_b = st.columns(2)
+            with col_h:
+                section_height = st.number_input("H(高度)", min_value=100, max_value=2000, value=300, step=10)
+            with col_b:
+                section_width = st.number_input("B(宽度)", min_value=100, max_value=2000, value=300, step=10)
+            
+            col_tf, col_tw = st.columns(2)
+            with col_tf:
+                flange_thickness = st.number_input("tf(翼缘厚)", min_value=5, max_value=100, value=10, step=1)
+            with col_tw:
+                web_thickness = st.number_input("tw(腹板厚)", min_value=5, max_value=100, value=8, step=1)
         
-        section_type = st.selectbox("截面类型", 
-                                   ["h_rolled", "h_welded_flame", "h_welded_rolled", "box"],
-                                   format_func=lambda x: {
-                                       "h_rolled": "H型钢(热轧)",
-                                       "h_welded_flame": "H型钢(焰切)",
-                                       "h_welded_rolled": "H型钢(轧制边)",
-                                       "box": "箱形截面"
-                                   }[x])
+        with st.expander("📊 构件参数", expanded=True):
+            member_length = st.number_input("构件长度 (m)", min_value=1.0, max_value=30.0, value=6.0, step=0.1)
+            axial_force = st.number_input("轴力设计值 (kN)", min_value=10.0, max_value=50000.0, value=1000.0, step=10.0)
         
-        st.subheader("📏 截面尺寸 (mm)")
-        col_h, col_b = st.columns(2)
-        with col_h:
-            section_height = st.number_input("H(高度)", min_value=100, max_value=2000, value=300, step=10)
-        with col_b:
-            section_width = st.number_input("B(宽度)", min_value=100, max_value=2000, value=300, step=10)
+        with st.expander("🔗 支承条件", expanded=False):
+            col_x, col_y = st.columns(2)
+            with col_x:
+                support_x = st.selectbox("x轴支承", ["pinned", "fixed"],
+                                         format_func=lambda x: "固接" if x == "fixed" else "铰接")
+            with col_y:
+                support_y = st.selectbox("y轴支承", ["pinned", "fixed"],
+                                         format_func=lambda x: "固接" if x == "fixed" else "铰接")
         
-        col_tf, col_tw = st.columns(2)
-        with col_tf:
-            flange_thickness = st.number_input("tf(翼缘厚)", min_value=5, max_value=100, value=10, step=1)
-        with col_tw:
-            web_thickness = st.number_input("tw(腹板厚)", min_value=5, max_value=100, value=8, step=1)
-        
-        st.subheader("📊 构件参数")
-        member_length = st.number_input("构件长度 (m)", min_value=1.0, max_value=30.0, value=6.0, step=0.1)
-        axial_force = st.number_input("轴力设计值 (kN)", min_value=10.0, max_value=50000.0, value=1000.0, step=10.0)
-        
-        st.subheader("🔗 支承条件")
-        col_x, col_y = st.columns(2)
-        with col_x:
-            support_x = st.selectbox("x轴支承", ["pinned", "fixed"],
-                                     format_func=lambda x: "固接" if x == "fixed" else "铰接")
-        with col_y:
-            support_y = st.selectbox("y轴支承", ["pinned", "fixed"],
-                                     format_func=lambda x: "固接" if x == "fixed" else "铰接")
-        
-        calc_button = st.button("🧮 开始验算", type="primary", use_container_width=True)
+        calc_button = st.button("🧮 开始验算", type="primary", use_container_width=True, key="column_calc_btn")
     
     # 主区域显示结果
     if calc_button or 'column_result' in st.session_state:
@@ -572,26 +569,25 @@ def render_rebar_design_tab():
     
     # 侧边栏参数输入
     with st.sidebar:
-        st.subheader("📐 墙板参数")
+        with st.expander("📐 墙板参数", expanded=True):
+            r_wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=4.0, step=0.1, key="r_width")
+            r_wall_height = st.number_input("墙板高度 (m)", min_value=1.0, max_value=10.0, value=10.0, step=0.1, key="r_height")
+            r_wall_thickness = st.selectbox("墙板厚度 (mm)", [150, 200, 250, 300], index=1, key="r_thickness")
+            r_concrete_grade = st.selectbox("混凝土等级", ["LC7", "LC10"], index=1, key="r_grade")
         
-        r_wall_width = st.number_input("墙板宽度 (m)", min_value=1.0, max_value=10.0, value=4.0, step=0.1)
-        r_wall_height = st.number_input("墙板高度 (m)", min_value=1.0, max_value=10.0, value=10.0, step=0.1)
-        r_wall_thickness = st.selectbox("墙板厚度 (mm)", [150, 200, 250, 300], index=1)
-        r_concrete_grade = st.selectbox("混凝土等级", ["LC7", "LC10"], index=1)
+        with st.expander("🏢 建筑参数", expanded=True):
+            r_floors = st.selectbox("层数", [1, 2, 3], index=2, key="r_floors")
+            r_floor_height = st.number_input("层高 (m)", min_value=2.0, max_value=6.0, value=3.0, step=0.1, key="r_fh")
         
-        st.subheader("🏢 建筑参数")
-        r_floors = st.selectbox("层数", [1, 2, 3], index=2)
-        r_floor_height = st.number_input("层高 (m)", min_value=2.0, max_value=6.0, value=3.0, step=0.1)
+        with st.expander("📊 荷载参数", expanded=False):
+            r_live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1, key="r_ll")
+            r_wind_pressure = st.number_input("基本风压 (kN/m²)", min_value=0.0, max_value=1.0, value=0.35, step=0.05, key="r_wp")
+            r_seismic_intensity = st.selectbox("抗震烈度", [6, 7, 8], index=0, key="r_seismic")
         
-        st.subheader("📊 荷载参数")
-        r_live_load = st.number_input("楼面活荷载 (kN/m²)", min_value=1.0, max_value=10.0, value=2.0, step=0.1)
-        r_wind_pressure = st.number_input("基本风压 (kN/m²)", min_value=0.0, max_value=1.0, value=0.35, step=0.05)
-        r_seismic_intensity = st.selectbox("抗震烈度", [6, 7, 8], index=0)
+        with st.expander("🎯 设计目标", expanded=True):
+            target_sf = st.number_input("目标安全系数", min_value=1.0, max_value=5.0, value=1.5, step=0.1, key="r_sf")
         
-        st.subheader("🎯 设计目标")
-        target_sf = st.number_input("目标安全系数", min_value=1.0, max_value=5.0, value=1.5, step=0.1)
-        
-        design_button = st.button("🔍 开始设计", type="primary", use_container_width=True)
+        design_button = st.button("🔍 开始设计", type="primary", use_container_width=True, key="rebar_design_btn")
     
     # 主区域显示结果
     if design_button or 'rebar_schemes' in st.session_state:
